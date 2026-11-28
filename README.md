@@ -4,86 +4,239 @@
 
 > Turn professional capability into economic opportunity.
 
-Atlas is being built to connect a person's professional identity, demonstrable work, relevant opportunities, collaboration, intelligence, and economic activity in one evidence-centered system. It is intended to help professionals move from describing what they can do to demonstrating it—and making that capability discoverable and actionable.
+Atlas is an evidence-centered professional platform in development. It is designed to connect professional identity, demonstrated work, opportunities, collaboration, learning, and economic activity while making the origin and verification status of professional claims explicit.
+
+**Repository:** https://github.com/ReignnRule11/Atlas  
+**Current delivery stage:** Identity and Proof foundation / API  
+**Status:** Active development — not production-ready.
+
+## Contents
+
+- [Product thesis](#product-thesis)
+- [Principles](#principles)
+- [Product areas and roadmap](#product-areas-and-roadmap)
+- [MVP scope](#mvp-scope)
+- [Proof Graph](#proof-graph)
+- [Current implementation](#current-implementation)
+- [API reference](#api-reference)
+- [Architecture](#architecture)
+- [Repository structure](#repository-structure)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Database migrations](#database-migrations)
+- [Testing and CI](#testing-and-ci)
+- [Security and privacy](#security-and-privacy)
+- [Known limitations](#known-limitations)
+- [Contribution and documentation policy](#contribution-and-documentation-policy)
 
 ## Product thesis
 
-Professional value should be **demonstrable, discoverable, and economically actionable**. Traditional professional profiles are largely claim-based and fragmented across portfolios, resumes, job boards, project tools, and marketplaces. Atlas aims to connect these layers while preserving user control and making evidence and verification status explicit.
+Professional value should be **demonstrable, discoverable, and economically actionable**.
 
-Atlas is not a social-feed-first professional network or a LinkedIn clone.
+Professional identity and proof of capability are fragmented across resumes, portfolios, source repositories, project tools, job boards, and marketplaces. Atlas aims to connect these records into a user-controlled professional identity where claims can be linked to relevant evidence and their verification state is visible.
+
+Atlas is not intended to be a social-feed-first professional network or a LinkedIn clone. The initial priority is a trustworthy identity and proof foundation. Discovery, matching, collaboration, and financial workflows should build on that foundation rather than precede it.
 
 ## Principles
 
-- **Evidence over unsupported claims:** distinguish user-submitted claims from linked evidence and independently verified information.
-- **Explainable reputation:** no opaque AI reputation score; any future signal must show what it measures, its inputs, limitations, and how a user can contest it.
-- **User control and privacy:** clear consent, granular visibility, and safe handling of personal and professional evidence.
-- **Honest status:** features are only described as shipped when implemented and tested; no fabricated profiles, proof, opportunities, integrations, or verification.
-- **Utility before scale:** establish real user value and retention before expanding the product surface.
-- **Incremental delivery:** build a modular monolith and ship small reviewable pull requests; do not prematurely introduce microservices or blockchain.
+1. **Evidence over unsupported claims.** A user-submitted statement is not equivalent to independently verified evidence.
+2. **Explainable reputation.** No opaque AI reputation score. Any future signal must disclose its inputs, scope, limitations, and contestability.
+3. **User control and privacy.** Private by default; visibility and evidence-sharing must be explicit.
+4. **Honest provenance.** Preserve who supplied information and what process, if any, verified it.
+5. **Utility before scale.** Validate repeated user value before expanding the product surface.
+6. **Modular delivery.** Start with a modular monolith; extract services only when operational evidence justifies it.
+7. **No simulated capability.** A roadmap item, schema, or UI shell must not be described as a working integration or shipped workflow.
 
-## Intended product areas
+## Product areas and roadmap
 
-| Area | Intended capability |
+| Area | Intended capability | Current status |
+|---|---|---|
+| Identity | Professional profile, skills, experience, goals, availability | Partial API foundation |
+| Proof | Projects, evidence, claims, relationships, verification states | Core owner-scoped API foundation |
+| Opportunity | Jobs, gigs, grants, partnerships, collaborations | Planned |
+| Intelligence | Grounded profile analysis, skill insights, explainable matching | Planned |
+| Work | Teams, workspaces, milestones, collaboration, contribution records | Planned |
+| Economy | Contracts, invoices, payments, revenue sharing, partner rails | Planned |
+| Learning | Learning paths tied to demonstrated skills and outcomes | Planned |
+| Network | Mentors, referrals, purposeful professional connections | Planned |
+
+Roadmap sequence is subject to product validation, risk, and user evidence.
+
+## MVP scope
+
+The initial audience is builders, engineers, designers, product professionals, founders, and independent professionals.
+
+The first product milestone is to let a professional authenticate through a configured identity provider, establish an Atlas owner identity and profile, record skills and experience, create projects and attach evidence links, express claims connected to skills/projects/evidence, distinguish self-reported information from independently verified information, and retain control over visibility.
+
+The backend implements important pieces of this foundation. It does **not** yet deliver a complete end-user onboarding or public professional profile experience.
+
+## Proof Graph
+
+The Proof Graph connects a professional claim to records that may support or contextualize it.
+
+### Current entities
+
+- **Claim:** A statement associated with a professional profile. New claims are self-reported and private.
+- **Evidence item:** An owner-submitted record attached to a project. It can include a URL, but the URL is not fetched or independently validated by the current API.
+- **Skill:** A skill record attached to a profile. User-created skills are marked self-reported.
+- **Project:** A project record owned through a professional profile.
+- **Relationship:** An explicit typed edge between a claim and an evidence item, skill, or project.
+
+### Relationship vocabulary
+
+| Target | Supported relationship types |
 |---|---|
-| **Identity** | Professional profile, skills, experience, interests, goals, and availability |
-| **Proof** | Projects, artifacts, contributions, evidence links, and transparent verification states |
-| **Opportunity** | Jobs, gigs, grants, collaborations, partnerships, and other relevant opportunities |
-| **Intelligence** | Grounded profile analysis, skill insights, opportunity matching, and recommendations |
-| **Work** | Teams, project workspaces, milestones, collaboration, and contribution records |
-| **Economy** | Contracts, invoicing, payments, revenue sharing, and partner-supported financial workflows |
-| **Learning** | Learning paths linked to project outcomes, demonstrated skills, and career goals |
-| **Network** | Purposeful connections, mentors, referrals, and professional collaboration |
+| Evidence | supports, demonstrates |
+| Skill | supports, demonstrates |
+| Project | associated_with, contributes_to |
 
-These are product directions, not claims that the modules are currently implemented.
+These are user-declared associations. They do not establish authorship, contribution, quality, impact, proficiency, or independent verification.
 
-## Initial users and MVP
+### Trust states
 
-The initial focus is builders, engineers, designers, product professionals, founders, and independent professionals.
+The data model includes self_reported, pending_review, verified, and rejected states. Current owner-facing create APIs assign self-reported/private defaults and do not allow claimants to set claim verification state or provenance. A complete reviewer workflow, verification policy, dispute process, and audit trail remain future work.
 
-The first validation milestone is intentionally narrow:
+## Current implementation
 
-1. Create and manage a professional identity.
-2. Add skills and experience.
-3. Publish projects and attach supporting evidence.
-4. Clearly label self-reported information versus verified evidence.
-5. Give users control over what is public, private, or shared.
+This section describes code present in the repository, not the full product vision.
 
-Identity and Proof come first. Opportunity discovery and matching should be introduced only after the profile/evidence foundation can support relevant, explainable matches.
+### Implemented backend capabilities
 
-## Differentiator: Proof of Work / Proof Graph
+- FastAPI application with liveness and database-readiness endpoints.
+- Provider-neutral OIDC access-token verification using RS256, configured issuer, audience, and JWKS URL.
+- Verified issuer/subject mapped to an Atlas owner record; owner creation handles uniqueness races.
+- Authenticated identity and owner lookup endpoints.
+- Owner-scoped professional profile read/create/update.
+- Owner-scoped skills list/create/delete.
+- Owner-scoped experience list/create/update/delete.
+- Owner-scoped projects list/create/update/delete.
+- Owner-scoped evidence list/create/delete under a project.
+- Owner-scoped claims list/create/update/delete.
+- Claim relationships to evidence, skills, and projects, with target ownership checks and target-specific relationship validation.
+- Private-by-default profile, project, evidence, and claim creation behavior.
+- SQL schema migrations for Identity/Proof and Proof Graph foundations.
+- Backend and web GitHub Actions workflows.
 
-Atlas aims to connect skills and professional claims to supporting evidence—such as projects, repositories, artifacts, documented outcomes, and contributions. The model should preserve provenance and verification state rather than treating every profile statement as equally authoritative.
+### Web application
 
-Future evidence records may distinguish:
-- **Self-reported:** entered by the user and not independently verified.
-- **Linked evidence:** attached to a source or artifact; the link is not itself proof of authorship or quality.
-- **Verified:** validated through a defined process, with the verification method and scope disclosed.
+The repository contains a Next.js application shell and starter dashboard. Backend APIs are ahead of the user-facing product experience. Not every API capability has a corresponding complete web workflow.
 
-A verification badge must never imply more than the process actually checked.
+### Not implemented yet
+
+- Atlas-managed passwords, registration credentials, refresh-token/session issuance, or account recovery. Authentication is delegated to an external OIDC provider.
+- A configured production identity provider or production issuer/audience/JWKS values.
+- Complete user-facing onboarding and polished profile, skills, projects, evidence, and claims workflows.
+- Public profile and public Proof Graph read endpoints.
+- Reviewer roles, verification queues, decisions, appeals, or revocation workflows.
+- Immutable audit-event history.
+- External repository or URL ingestion, authorship verification, or automated evidence checking.
+- Opportunity ingestion, search, ranking, or matching.
+- AI agents or AI-generated professional assessments.
+- Teams, collaboration, contracts, invoicing, payment processing, or escrow.
+- Production deployment configuration, operational monitoring, backups, restore procedures, and a completed security review.
+
+## API reference
+
+All domain routes below require a valid Bearer access token from a configured OIDC provider, except health/readiness and documentation endpoints.
+
+### Health and documentation
+
+| Method | Route | Purpose | Authentication |
+|---|---|---|---|
+| GET | /health | API liveness | No |
+| GET | /ready | Database readiness check | No |
+| GET | /docs | Swagger UI | No |
+| GET | /openapi.json | OpenAPI schema | No |
+
+### Authentication and owner mapping
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /auth/me | Return verified OIDC issuer and subject |
+| GET | /auth/owner | Resolve or create the Atlas owner mapped to that identity |
+
+Atlas maps the verified issuer and subject—not a client-supplied owner ID—to its internal owner record. Email-based account linking is not implemented.
+
+### Professional profile
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /profiles/me | Read authenticated owner's profile |
+| POST | /profiles/me | Create authenticated owner's profile |
+| PATCH | /profiles/me | Update authenticated owner's profile |
+
+Profile creation defaults to private visibility. A profile must exist before related skills, experience, projects, evidence, or claims can be managed.
+
+### Skills and experience
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /profiles/me/skills | List skills |
+| POST | /profiles/me/skills | Add a self-reported skill |
+| DELETE | /profiles/me/skills/{skill_id} | Delete an owned skill |
+| GET | /profiles/me/experiences | List experience records |
+| POST | /profiles/me/experiences | Add an experience record |
+| PATCH | /profiles/me/experiences/{experience_id} | Update an owned experience |
+| DELETE | /profiles/me/experiences/{experience_id} | Delete an owned experience |
+
+### Projects and evidence
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /profiles/me/projects | List owned projects |
+| POST | /profiles/me/projects | Create a private project |
+| PATCH | /profiles/me/projects/{project_id} | Update an owned project |
+| DELETE | /profiles/me/projects/{project_id} | Delete an owned project |
+| GET | /profiles/me/projects/{project_id}/evidence | List evidence for an owned project |
+| POST | /profiles/me/projects/{project_id}/evidence | Add self-reported evidence |
+| DELETE | /profiles/me/projects/{project_id}/evidence/{evidence_id} | Delete evidence from an owned project |
+
+Evidence URLs are stored as submitted after basic HTTP/HTTPS scheme validation. The API does not fetch those URLs, verify their content, or establish who controls the linked resource.
+
+### Claims and Proof Graph
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /profiles/me/claims | List owned claims |
+| POST | /profiles/me/claims | Create a private, self-reported claim |
+| PATCH | /profiles/me/claims/{claim_id} | Update an owned claim |
+| DELETE | /profiles/me/claims/{claim_id} | Delete an owned claim |
+| GET | /profiles/me/claims/{claim_id}/links | List a claim's relationships |
+| POST | /profiles/me/claims/{claim_id}/links | Link owned evidence, skill, or project |
+| DELETE | /profiles/me/claims/{claim_id}/links/{target_type}/{target_id} | Remove a claim relationship |
+
+Claim and target ownership are checked against the authenticated owner's profile. Missing or foreign-owned records are not exposed through these routes. Duplicate graph edges return a conflict response.
+
+For authoritative request and response schemas, use the running API's OpenAPI document at /openapi.json.
 
 ## Architecture
 
-Atlas starts as a **modular monolith** with clear application boundaries. Services can be extracted only when scale, ownership, or operational needs justify it.
+Atlas is currently a modular monolith.
 
-| Layer | Current foundation |
+| Layer | Technology |
 |---|---|
-| Web | Next.js 15, React 19, TypeScript |
+| Web | Next.js 15.5, React 19, TypeScript |
 | API | FastAPI, Python 3.12 |
-| Persistence | PostgreSQL 16, SQLAlchemy |
+| Data access | SQLAlchemy 2.x |
+| Database | PostgreSQL 16 |
+| Authentication | OIDC access-token verification, PyJWT/JWKS, RS256 |
+| API tests | pytest, FastAPI TestClient / HTTPX |
 | Local orchestration | Docker Compose |
-| API testing | pytest, FastAPI TestClient |
-| Planned quality gates | GitHub Actions (backend tests, web type-check/build) |
+| CI | GitHub Actions |
 
-### Repository layout
+The API is separated into core configuration/authentication, domain models, database access, schemas, and route modules. Persistence uses PostgreSQL UUID identifiers, foreign keys, constraints, and indexes.
 
-```
+## Repository structure
+
+~~~text
 Atlas/
+├── .github/
+│   └── workflows/
+│       ├── api.yml
+│       └── web.yml
 ├── apps/
 │   └── web/
 │       ├── app/
-│       │   ├── globals.css
-│       │   ├── layout.tsx
-│       │   └── page.tsx
 │       ├── Dockerfile
 │       ├── next.config.ts
 │       ├── package.json
@@ -91,10 +244,13 @@ Atlas/
 ├── services/
 │   └── api/
 │       ├── app/
-│       │   ├── core/
-│       │   ├── db/
-│       │   ├── routes/
+│       │   ├── core/          # Configuration, OIDC auth, owner mapping
+│       │   ├── db/            # SQLAlchemy base and session
+│       │   ├── domain/        # Persistent domain models
+│       │   ├── routes/        # HTTP route modules
+│       │   ├── schemas/       # Pydantic request/response schemas
 │       │   └── main.py
+│       ├── migrations/        # Ordered PostgreSQL SQL migrations
 │       ├── tests/
 │       ├── Dockerfile
 │       ├── pytest.ini
@@ -102,162 +258,174 @@ Atlas/
 ├── .env.example
 ├── docker-compose.yml
 └── README.md
-```
+~~~
 
-The structure will evolve as real product features are added.
+This tree is representative; consult the repository for the complete file list.
 
-## Current implementation status
+## Getting started
 
-### Foundation (0.1)
+### Prerequisites
 
-Implemented in the repository:
-- Next.js application shell with responsive starter dashboard.
-- FastAPI service.
-- API liveness endpoint: `GET /health`.
-- Database readiness endpoint: `GET /ready` (attempts a database connection).
-- SQLAlchemy engine/session baseline.
-- PostgreSQL 16 development service in Docker Compose.
-- API smoke tests for health and OpenAPI availability.
-- Environment example and container build definitions.
+- Git
+- Docker Engine and Docker Compose plugin (recommended)
+- Or, for individual services: Python 3.12+, Node.js 22+, npm, and PostgreSQL 16
 
-Not yet implemented:
-- User registration, authentication, session management, account recovery, or RBAC.
-- Profile persistence or profile editing.
-- Skills, projects, evidence, Proof Graph, or verification workflows.
-- Opportunity ingestion, search, matching, or recommendations.
-- AI agent functionality.
-- Teams, collaboration, contracts, billing, payments, or escrow.
-- Production deployment, production secrets, migrations, backups, monitoring, or security review.
+### 1. Clone
 
-Do not use the starter dashboard as evidence that these features already work.
-
-## Local development
-
-### Requirements
-
-- Docker and Docker Compose (recommended for the complete local stack).
-- Alternatively: Python 3.12+, Node.js 22+, npm, and a local PostgreSQL 16 database.
-
-### 1. Clone the repository
-
-```bash
+~~~bash
 git clone https://github.com/ReignnRule11/Atlas.git
 cd Atlas
-```
+~~~
 
-### 2. Configure environment
+### 2. Configure local environment
 
-Copy the example environment file:
-
-```bash
+~~~bash
 cp .env.example .env
-```
+~~~
 
-The sample values are for **local development only**. Do not use the sample database password or commit a real `.env` file.
+Sample database credentials are for local development only. Never commit a real .env file or use sample credentials in a deployed environment.
 
-### 3. Start the services
+### 3. Start the local stack
 
-```bash
+~~~bash
 docker compose up --build
-```
+~~~
 
-When containers are built and running:
-- Web app: http://localhost:3000
+Expected local endpoints:
+
+- Web: http://localhost:3000
 - API: http://localhost:8000
-- Interactive API documentation: http://localhost:8000/docs
-- Liveness check: http://localhost:8000/health
-- Database readiness check: http://localhost:8000/ready
+- Swagger UI: http://localhost:8000/docs
+- Liveness: http://localhost:8000/health
+- Readiness: http://localhost:8000/ready
 
-Stop the stack with:
+Stop the stack:
 
-```bash
+~~~bash
 docker compose down
-```
+~~~
 
-The named PostgreSQL volume retains local database data. To intentionally delete the local database volume and its data, use `docker compose down -v` (destructive).
+The named PostgreSQL volume persists local data. The command docker compose down -v deletes that volume and is destructive.
 
-### Web development without Docker
+### Run the web app independently
 
-```bash
+~~~bash
 cd apps/web
 npm install
 npm run dev
-```
+~~~
 
-Quality checks:
+Checks:
 
-```bash
+~~~bash
 npm run typecheck
 npm run build
-```
+~~~
 
-### API development without Docker
+### Run the API independently
 
-```bash
+~~~bash
 cd services/api
 python -m venv .venv
-# Activate the virtual environment for your operating system
+# Activate .venv for your operating system
 pip install -r requirements.txt
-pytest
+pytest -q
 uvicorn app.main:app --reload
-```
+~~~
 
-The API needs a reachable PostgreSQL instance for `/ready`. The liveness endpoint and OpenAPI smoke tests do not require a database query.
+The API's /ready endpoint requires a reachable PostgreSQL database. Configure DATABASE_URL for the environment in which the API process runs.
 
-## Environment variables
+## Configuration
 
-| Variable | Purpose | Example (local only) |
+| Variable | Required for | Description |
 |---|---|---|
-| `DATABASE_URL` | SQLAlchemy connection URL | `postgresql+psycopg://atlas:atlas@db:5432/atlas` |
-| `API_CORS_ORIGINS` | Comma-separated allowed web origins | `http://localhost:3000` |
+| DATABASE_URL | API/database | SQLAlchemy PostgreSQL connection URL |
+| API_CORS_ORIGINS | Browser integration | Comma-separated allowed origins |
+| OIDC_ISSUER | Authenticated API routes | Exact expected token issuer |
+| OIDC_AUDIENCE | Authenticated API routes | Expected access-token audience |
+| OIDC_JWKS_URL | Authenticated API routes | Provider's JSON Web Key Set endpoint |
 
-Review `.env.example` and the application settings before configuring another environment. Use managed secrets in deployed environments rather than committing credentials.
+Example local database URL:
 
-## API baseline
+~~~text
+postgresql+psycopg://atlas:atlas@localhost:5432/atlas
+~~~
 
-| Method | Route | Purpose |
-|---|---|---|
-| GET | `/health` | API liveness; does not assert database availability |
-| GET | `/ready` | Readiness probe; checks database connectivity with `SELECT 1` |
-| GET | `/docs` | FastAPI Swagger UI |
-| GET | `/openapi.json` | API schema |
+Inside the Docker Compose network, the database hostname is db:
 
-A readiness failure indicates the API cannot complete its database check. Authentication and domain endpoints will be added in later increments.
+~~~text
+postgresql+psycopg://atlas:atlas@db:5432/atlas
+~~~
 
-## Roadmap
+All three OIDC settings must be configured for protected endpoints to authenticate successfully. The verifier currently accepts RS256-signed tokens and validates issuer, audience, and required time/identity claims. Atlas does not issue access tokens or manage provider credentials.
 
-1. **Foundation and quality gates:** stable scaffold, developer experience, automated checks, and deployment hygiene.
-2. **Identity and Proof MVP:** secure authentication, profile/skills, project records, evidence links, privacy controls, and profile/proof management.
-3. **Intelligence:** grounded profile analysis, skill insights, and explainable opportunity matching.
-4. **Network and Work:** collaboration, teams, workspaces, projects, and contribution records.
-5. **Economy:** contracts, invoices, payment integrations, partner rails, and carefully scoped financial workflows.
-6. **Platform expansion:** APIs, enterprise integrations, workforce insights, and agent interoperability.
+## Database migrations
 
-Roadmap sequence may change based on validation, risk, and user evidence.
+SQL migrations are stored in services/api/migrations and are ordered numerically:
 
-## Security and trust considerations
+1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
+2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
 
-Atlas is not production-ready. Before real users or sensitive information are onboarded, the project must implement and review:
-- Authentication, secure session handling, account recovery, authorization, and role boundaries.
-- Input validation, rate limits, abuse protections, and security headers.
-- Privacy/consent controls, data export and deletion, and evidence access rules.
-- Secrets management, database migration strategy, backups, restoration testing, and least privilege.
-- Audit events for sensitive operations.
-- Dependency and container scanning, test coverage for security boundaries, and deployment monitoring.
-- A documented verification policy and dispute/appeal process for any verification or reputation signals.
+**Important:** SQL migration files exist, but there is no automated migration runner or migration-version tracking mechanism yet. Apply migrations deliberately and in order to PostgreSQL before using the corresponding API routes. Back up important data before schema changes. docker compose up does not automatically apply these migrations.
 
-Do not upload sensitive documents or private evidence to the current scaffold.
+## Testing and CI
 
-## Contributing
+The repository defines two GitHub Actions workflows:
 
-Contributions should be small, focused, and reviewable. For substantive changes:
-1. Describe the user problem and expected outcome.
-2. Define acceptance criteria and privacy/security implications.
-3. Keep implementation and tests in the same pull request where practical.
-4. Run relevant checks and report results accurately.
-5. Update documentation when behavior, configuration, or setup changes.
+- **API checks:** installs API dependencies, runs pytest -q, and compiles Python application sources.
+- **Web checks:** installs web dependencies, runs the TypeScript type-check, and builds the production web bundle.
 
-Issues and pull requests are welcome. Avoid introducing simulated integrations, placeholder features presented as working, or unnecessary infrastructure complexity.
+The workflows are path-filtered to their respective application directories and workflow files. A documentation-only change does not by itself exercise the API or web test suites.
+
+Run relevant checks locally before opening a pull request. A merged change, a successful CI run, and a production deployment are three different states; report each accurately.
+
+## Security and privacy
+
+Current safeguards include:
+
+- Protected domain routes require a verified Bearer access token.
+- Atlas owner identity is derived from verified issuer and subject claims.
+- Domain records are scoped to the authenticated owner's profile.
+- Profile, project, evidence, and claim creation defaults to private visibility.
+- User-created skills, evidence, and claims are marked self-reported by the server.
+- Claimants cannot set claim verification status, source, or visibility through claim creation/update schemas.
+- Claim relationship targets are checked for ownership before linking.
+- Duplicate owner identities and duplicate graph edges are constrained.
+
+These safeguards are a foundation, not a completed security certification.
+
+Before real users store sensitive information, Atlas still needs a reviewed authorization model, rate limiting and abuse controls, privacy/consent and data lifecycle workflows, security headers, audit logging, verification governance, backup/restore testing, operational monitoring, dependency/container scanning, and a production deployment review.
+
+Do not upload sensitive identity documents, confidential client materials, or private evidence to the current development system.
+
+## Known limitations
+
+- No production identity provider is configured by default.
+- No public profile or public proof-discovery endpoints are exposed.
+- No independent evidence verification is performed.
+- An evidence URL is only a user-submitted reference.
+- No audit history currently records who changed or deleted a claim or graph edge.
+- No reviewer workflow or appeals process is available.
+- The web app is a starter shell and does not yet expose the complete backend feature set as finished user journeys.
+- SQL migrations are manual; there is no migration runner/version table.
+- No production deployment, service-level objective, backup guarantee, or disaster-recovery claim is made by this repository.
+
+## Contribution and documentation policy
+
+Atlas is developed through small, reviewable pull requests.
+
+For each substantive change:
+
+1. State the user problem and expected outcome.
+2. Define acceptance criteria and security/privacy implications.
+3. Implement tests alongside behavior changes.
+4. Verify ownership boundaries and failure cases where relevant.
+5. Report CI and deployment status accurately.
+6. Update this README in the same pull request whenever routes, schemas, architecture, configuration, migrations, setup, security behavior, limitations, or roadmap status change.
+
+**README maintenance is part of feature completion.** New endpoints must be added to the API reference; new environment variables and migrations must be documented; completed features must move from planned/not implemented to implemented only when the code supports that claim. Remove obsolete statements rather than allowing the document to drift.
+
+Avoid placeholder integrations, simulated workflows presented as real, premature microservices, and claims of production readiness without evidence.
 
 ## License
 
