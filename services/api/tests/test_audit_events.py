@@ -26,3 +26,11 @@ def test_audit_event_uses_server_supplied_actor_and_minimal_metadata():
     assert event.entity_id == entity_id
     assert event.metadata_json == {"changed_fields": ["statement"]}
     assert event.event_type == "claim.updated"
+
+
+
+def test_audit_event_metadata_uses_postgresql_jsonb():
+    from sqlalchemy.dialects.postgresql import JSONB
+    from app.domain.models import AuditEvent
+
+    assert isinstance(AuditEvent.__table__.c.metadata.type, JSONB)
