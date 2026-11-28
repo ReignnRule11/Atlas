@@ -407,7 +407,7 @@ Current safeguards include:
 
 These safeguards are a foundation, not a completed security certification.
 
-Audit events are inserted in the same database transaction as the corresponding mutation. The database migration installs a trigger that rejects UPDATE and DELETE on audit rows. Audit records retain the actor owner UUID without a foreign key so the record is not removed with an owner, and store operation metadata rather than claim text or evidence URLs. This is append-only at the database trigger layer, but not tamper-proof against a database superuser or table owner.
+Audit events are inserted in the same database transaction as the corresponding mutation. The database migration installs a trigger that rejects UPDATE and DELETE on audit rows. Audit records retain the actor owner UUID without a foreign key so the record is not removed with an owner, and store operation metadata rather than claim text or evidence URLs. The `metadata` column uses PostgreSQL `JSONB`, matching the SQLAlchemy `AuditEvent` mapping. This is append-only at the database trigger layer, but not tamper-proof against a database superuser or table owner.
 
 Before real users store sensitive information, Atlas still needs a reviewed authorization model, rate limiting and abuse controls, privacy/consent and data lifecycle workflows, security headers, a scoped audit-history read/export policy, verification governance, backup/restore testing, operational monitoring, dependency/container scanning, and a production deployment review.
 
