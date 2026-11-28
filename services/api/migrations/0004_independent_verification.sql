@@ -14,8 +14,8 @@ CREATE INDEX ix_reviewer_grants_active ON reviewer_grants(reviewer_owner_id, rev
 CREATE TABLE verification_decisions (
     id UUID PRIMARY KEY,
     reviewer_owner_id UUID NOT NULL REFERENCES owners(id) ON DELETE RESTRICT,
-    claim_id UUID REFERENCES claims(id) ON DELETE CASCADE,
-    evidence_id UUID REFERENCES evidence_items(id) ON DELETE CASCADE,
+    claim_id UUID REFERENCES claims(id) ON DELETE RESTRICT,
+    evidence_id UUID REFERENCES evidence_items(id) ON DELETE RESTRICT,
     decision VARCHAR(20) NOT NULL CHECK (decision IN ('verified', 'rejected', 'needs_changes', 'revoked')),
     rationale TEXT NOT NULL CHECK (length(rationale) >= 10),
     decided_at TIMESTAMPTZ NOT NULL DEFAULT now(),
