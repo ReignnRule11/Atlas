@@ -112,6 +112,7 @@ This section describes code present in the repository, not the full product visi
 - Owner-scoped projects list/create/update/delete.
 - Owner-scoped evidence list/create/delete under a project.
 - Owner-scoped claims list/create/update/delete.
+- Owner-scoped, read-only audit history with bounded offset pagination and stable newest-first ordering.
 - Claim relationships to evidence, skills, and projects, with target ownership checks and target-specific relationship validation.
 - Private-by-default profile, project, evidence, and claim creation behavior.
 - SQL schema migrations for Identity/Proof, Proof Graph, and append-only audit events.
@@ -129,7 +130,7 @@ The repository contains a Next.js application shell and starter dashboard. Backe
 - Complete user-facing onboarding and polished profile, skills, projects, evidence, and claims workflows.
 - Public profile and public Proof Graph read endpoints.
 - Reviewer roles, verification queues, decisions, appeals, or revocation workflows.
-- Owner-facing audit history query/API and audit export are not yet implemented.
+- Audit export is not yet implemented; audit history is available only through the authenticated owner-scoped API.
 - External repository or URL ingestion, authorship verification, or automated evidence checking.
 - Opportunity ingestion, search, ranking, or matching.
 - AI agents or AI-generated professional assessments.
@@ -193,6 +194,14 @@ Profile creation defaults to private visibility. A profile must exist before rel
 | DELETE | /profiles/me/projects/{project_id}/evidence/{evidence_id} | Delete evidence from an owned project |
 
 Evidence URLs are stored as submitted after basic HTTP/HTTPS scheme validation. The API does not fetch those URLs, verify their content, or establish who controls the linked resource.
+
+### Audit history
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | /profiles/me/audit-events | List audit events attributed to the authenticated owner |
+
+The endpoint accepts `limit` (default 50, range 1–100) and `offset` (default 0, range 0–10,000). Results are ordered newest-first by `occurred_at` and then event UUID for stable pagination. The actor filter is derived from the verified owner dependency; clients cannot request another owner's history. The response omits the actor UUID and exposes only event identifiers, event/entity types, entity ID, minimal operation metadata, and timestamp. No write endpoints or audit export are provided.
 
 ### Claims and Proof Graph
 
@@ -368,6 +377,8 @@ SQL migrations are stored in services/api/migrations and are ordered numerically
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
 3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.
 
+The owner-scoped audit history endpoint is read-only and does not change the migration schema.
+
 **Important:** SQL migration files exist, but there is no automated migration runner or migration-version tracking mechanism yet. Apply migrations deliberately and in order to PostgreSQL before using the corresponding API routes. Back up important data before schema changes. docker compose up does not automatically apply these migrations.
 
 ## Testing and CI
@@ -408,7 +419,7 @@ Do not upload sensitive identity documents, confidential client materials, or pr
 - No public profile or public proof-discovery endpoints are exposed.
 - No independent evidence verification is performed.
 - An evidence URL is only a user-submitted reference.
-- Audit records are not yet exposed through an owner-facing history endpoint, and cascaded child-row deletions are represented by the parent deletion event rather than individual child events.
+- Cascaded child-row deletions are represented by the parent deletion event rather than individual child events. Audit history is currently API-only; no web interface or export is provided.
 - No reviewer workflow or appeals process is available.
 - The web app is a starter shell and does not yet expose the complete backend feature set as finished user journeys.
 - SQL migrations are manual; there is no migration runner/version table.
