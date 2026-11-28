@@ -114,7 +114,8 @@ This section describes code present in the repository, not the full product visi
 - Owner-scoped claims list/create/update/delete.
 - Claim relationships to evidence, skills, and projects, with target ownership checks and target-specific relationship validation.
 - Private-by-default profile, project, evidence, and claim creation behavior.
-- SQL schema migrations for Identity/Proof and Proof Graph foundations.
+- SQL schema migrations for Identity/Proof, Proof Graph, and append-only audit events.
+- Transactional audit events for project, evidence, claim, and claim-relationship create/update/delete operations.
 - Backend and web GitHub Actions workflows.
 
 ### Web application
@@ -128,7 +129,7 @@ The repository contains a Next.js application shell and starter dashboard. Backe
 - Complete user-facing onboarding and polished profile, skills, projects, evidence, and claims workflows.
 - Public profile and public Proof Graph read endpoints.
 - Reviewer roles, verification queues, decisions, appeals, or revocation workflows.
-- Immutable audit-event history.
+- Owner-facing audit history query/API and audit export are not yet implemented.
 - External repository or URL ingestion, authorship verification, or automated evidence checking.
 - Opportunity ingestion, search, ranking, or matching.
 - AI agents or AI-generated professional assessments.
@@ -365,6 +366,7 @@ SQL migrations are stored in services/api/migrations and are ordered numerically
 
 1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
+3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.
 
 **Important:** SQL migration files exist, but there is no automated migration runner or migration-version tracking mechanism yet. Apply migrations deliberately and in order to PostgreSQL before using the corresponding API routes. Back up important data before schema changes. docker compose up does not automatically apply these migrations.
 
@@ -394,7 +396,9 @@ Current safeguards include:
 
 These safeguards are a foundation, not a completed security certification.
 
-Before real users store sensitive information, Atlas still needs a reviewed authorization model, rate limiting and abuse controls, privacy/consent and data lifecycle workflows, security headers, audit logging, verification governance, backup/restore testing, operational monitoring, dependency/container scanning, and a production deployment review.
+Audit events are inserted in the same database transaction as the corresponding mutation. The database migration installs a trigger that rejects UPDATE and DELETE on audit rows. Audit records retain the actor owner UUID without a foreign key so the record is not removed with an owner, and store operation metadata rather than claim text or evidence URLs. This is append-only at the database trigger layer, but not tamper-proof against a database superuser or table owner.
+
+Before real users store sensitive information, Atlas still needs a reviewed authorization model, rate limiting and abuse controls, privacy/consent and data lifecycle workflows, security headers, a scoped audit-history read/export policy, verification governance, backup/restore testing, operational monitoring, dependency/container scanning, and a production deployment review.
 
 Do not upload sensitive identity documents, confidential client materials, or private evidence to the current development system.
 
@@ -404,7 +408,7 @@ Do not upload sensitive identity documents, confidential client materials, or pr
 - No public profile or public proof-discovery endpoints are exposed.
 - No independent evidence verification is performed.
 - An evidence URL is only a user-submitted reference.
-- No audit history currently records who changed or deleted a claim or graph edge.
+- Audit records are not yet exposed through an owner-facing history endpoint, and cascaded child-row deletions are represented by the parent deletion event rather than individual child events.
 - No reviewer workflow or appeals process is available.
 - The web app is a starter shell and does not yet expose the complete backend feature set as finished user journeys.
 - SQL migrations are manual; there is no migration runner/version table.
