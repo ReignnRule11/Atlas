@@ -65,7 +65,7 @@ def submit_claim_for_review(claim_id: UUID, owner_id: UUID = Depends(get_owner_i
     claim = db.query(Claim).filter(Claim.id == claim_id, Claim.profile_id == profile.id).first()
     if claim is None:
         raise HTTPException(status_code=404, detail="Claim not found")
-    if claim.verification_status not in (EvidenceStatus.SELF_REPORTED, EvidenceStatus.REJECTED):
+    if claim.verification_status not in (EvidenceStatus.SELF_REPORTED, EvidenceStatus.REJECTED, EvidenceStatus.NEEDS_CHANGES):
         raise HTTPException(status_code=409, detail="Claim is already in review or verified")
     claim.verification_status = EvidenceStatus.PENDING_REVIEW
     record_audit_event(db, actor_owner_id=owner_id, event_type="claim.submitted_for_review", entity_type="claim", entity_id=claim.id)
