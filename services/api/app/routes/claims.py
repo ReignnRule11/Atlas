@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_event
 from app.domain.models import (
     Claim, ClaimEvidenceLink, ClaimProjectLink, ClaimSkillLink,
     EvidenceItem, ProfessionalProfile, Project, Skill, Visibility,
@@ -65,6 +66,8 @@ def create_claim(payload: ClaimCreate, owner_id: UUID = Depends(get_owner_id), d
         visibility=Visibility.PRIVATE,
     )
     db.add(claim)
+    db.flush()
+    record_audit_event(db, actor_owner_id=owner_id, event_type="claim.created", entity_type="claim", entity_id=claim.id)
     db.commit()
     db.refresh(claim)
     return claim
@@ -74,8 +77,14 @@ def create_claim(payload: ClaimCreate, owner_id: UUID = Depends(get_owner_id), d
 def update_claim(claim_id: UUID, payload: ClaimUpdate, owner_id: UUID = Depends(get_owner_id), db: Session = Depends(get_db)):
     profile = _profile(db, owner_id)
     claim = _claim(db, profile.id, claim_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
         setattr(claim, field, value)
+    record_audit_event(
+        db, actor_owner_id=owner_id, event_type="claim.updated",
+        entity_type="claim", entity_id=claim.id,
+        metadata={"changed_fields": sorted(updates.keys())},
+    )
     db.commit()
     db.refresh(claim)
     return claim
@@ -85,6 +94,7 @@ def update_claim(claim_id: UUID, payload: ClaimUpdate, owner_id: UUID = Depends(
 def delete_claim(claim_id: UUID, owner_id: UUID = Depends(get_owner_id), db: Session = Depends(get_db)):
     profile = _profile(db, owner_id)
     claim = _claim(db, profile.id, claim_id)
+    record_audit_event(db, actor_owner_id=owner_id, event_type="claim.deleted", entity_type="claim", entity_id=claim.id)
     db.delete(claim)
     db.commit()
 
@@ -116,6 +126,12 @@ def add_claim_link(claim_id: UUID, payload: ClaimLinkCreate, owner_id: UUID = De
     model, target_column = LINK_MODELS[payload.target_type]
     link = model(claim_id=claim_id, **{target_column: payload.target_id}, relationship_type=payload.relationship_type)
     db.add(link)
+    db.flush()
+    record_audit_event(
+        db, actor_owner_id=owner_id, event_type="claim.link_created",
+        entity_type="claim", entity_id=claim_id,
+        metadata={"target_type": payload.target_type, "target_id": str(payload.target_id), "relationship_type": payload.relationship_type},
+    )
     try:
         db.commit()
     except IntegrityError as exc:
@@ -134,5 +150,10 @@ def delete_claim_link(claim_id: UUID, target_type: str, target_id: UUID, owner_i
     link = db.query(model).filter(model.claim_id == claim_id, getattr(model, target_column) == target_id).first()
     if link is None:
         raise HTTPException(status_code=404, detail="Relationship not found")
+    record_audit_event(
+        db, actor_owner_id=owner_id, event_type="claim.link_deleted",
+        entity_type="claim", entity_id=claim_id,
+        metadata={"target_type": target_type, "target_id": str(target_id), "relationship_type": link.relationship_type},
+    )
     db.delete(link)
     db.commit()
