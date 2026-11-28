@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_event
 from app.domain.models import ProfessionalProfile, Project, Visibility
 from app.routes.profiles import get_db, get_owner_id
 from app.schemas.proof import ProjectCreate, ProjectRead, ProjectUpdate
@@ -36,6 +37,8 @@ def create_project(payload: ProjectCreate, owner_id: UUID = Depends(get_owner_id
     profile = _profile(db, owner_id)
     project = Project(profile_id=profile.id, visibility=Visibility.PRIVATE, **payload.model_dump())
     db.add(project)
+    db.flush()
+    record_audit_event(db, actor_owner_id=owner_id, event_type="project.created", entity_type="project", entity_id=project.id)
     db.commit()
     db.refresh(project)
     return project
@@ -45,8 +48,10 @@ def create_project(payload: ProjectCreate, owner_id: UUID = Depends(get_owner_id
 def update_project(project_id: UUID, payload: ProjectUpdate, owner_id: UUID = Depends(get_owner_id), db: Session = Depends(get_db)):
     profile = _profile(db, owner_id)
     project = _project(db, profile.id, project_id)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
         setattr(project, field, value)
+    record_audit_event(db, actor_owner_id=owner_id, event_type="project.updated", entity_type="project", entity_id=project.id, metadata={"changed_fields": sorted(updates.keys())})
     db.commit()
     db.refresh(project)
     return project
@@ -56,5 +61,6 @@ def update_project(project_id: UUID, payload: ProjectUpdate, owner_id: UUID = De
 def delete_project(project_id: UUID, owner_id: UUID = Depends(get_owner_id), db: Session = Depends(get_db)):
     profile = _profile(db, owner_id)
     project = _project(db, profile.id, project_id)
+    record_audit_event(db, actor_owner_id=owner_id, event_type="project.deleted", entity_type="project", entity_id=project.id)
     db.delete(project)
     db.commit()

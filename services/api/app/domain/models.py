@@ -10,6 +10,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    JSON,
     String,
     Text,
     UniqueConstraint,
@@ -216,3 +217,28 @@ class ClaimProjectLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (CheckConstraint("relationship_type IN ('associated_with', 'contributes_to')", name="ck_claim_project_relationship"),)
+
+
+
+class AuditEvent(Base):
+    """Append-only record of an owner-initiated Proof Graph mutation.
+
+    Payloads intentionally contain identifiers and operation metadata, not user
+    supplied claim text, evidence URLs, or other potentially sensitive content.
+    """
+    __tablename__ = "audit_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    actor_owner_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    metadata_json: Mapped[dict] = mapped_column("metadata", JSON, nullable=False, default=dict)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        Index("ix_audit_events_actor_time", "actor_owner_id", "occurred_at"),
+        Index("ix_audit_events_entity", "entity_type", "entity_id"),
+        CheckConstraint("length(event_type) > 0", name="ck_audit_event_type_nonempty"),
+        CheckConstraint("length(entity_type) > 0", name="ck_audit_entity_type_nonempty"),
+    )
