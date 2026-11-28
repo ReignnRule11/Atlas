@@ -8,6 +8,7 @@ from app.routes.skills import router as skills_router
 from app.routes.experiences import router as experiences_router
 from app.routes.projects import router as projects_router
 from app.routes.evidence import router as evidence_router
+from app.routes.claims import router as claims_router
 from app.routes.health import router as health_router
 
 
@@ -26,3 +27,4 @@ app.include_router(skills_router)
 app.include_router(experiences_router)
 app.include_router(projects_router)
 app.include_router(evidence_router)
+app.include_router(claims_router)
