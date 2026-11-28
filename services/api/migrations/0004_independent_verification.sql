@@ -1,5 +1,5 @@
 -- Independent Proof verification. Apply after 0003_audit_events.sql.
--- Reviewer grants are provisioned/revoked by trusted database operators only.
+-- Reviewer grants are provisioned/revoked by trusted database operators only.\nALTER TYPE evidence_status ADD VALUE IF NOT EXISTS 'needs_changes';\nALTER TYPE claim_status ADD VALUE IF NOT EXISTS 'needs_changes';
 CREATE TABLE reviewer_grants (
     id UUID PRIMARY KEY,
     reviewer_owner_id UUID NOT NULL REFERENCES owners(id) ON DELETE RESTRICT,
