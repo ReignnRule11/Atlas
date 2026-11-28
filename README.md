@@ -375,7 +375,7 @@ SQL migrations are stored in services/api/migrations and are ordered numerically
 
 1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
-3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.\n4. 0004_independent_verification.sql — operator-provisioned reviewer grants and immutable claim/evidence verification decisions.
+3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.\n4. 0004_verification_status.sql — adds the distinct needs_changes state to claim/evidence status enums.\n5. 0005_independent_verification.sql — operator-provisioned reviewer grants and immutable claim/evidence verification decisions.
 
 The owner-scoped audit history endpoint is read-only and does not change the migration schema.
 
