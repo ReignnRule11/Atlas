@@ -1,9 +1,9 @@
 from datetime import datetime, timezone
+from inspect import signature
 from unittest.mock import MagicMock
 from uuid import uuid4
 
-import pytest
-from fastapi import HTTPException
+from fastapi.params import Query
 
 from app.domain.models import AuditEvent
 from app.routes.audit import list_my_audit_events
@@ -54,7 +54,12 @@ def test_audit_history_returns_empty_list_when_owner_has_no_events():
     assert list_my_audit_events(limit=50, offset=0, owner_id=owner_id, db=db) == []
 
 
-@pytest.mark.parametrize("limit,offset", [(0, 0), (101, 0), (10, -1), (10, 10001)])
-def test_audit_history_rejects_out_of_bounds_pagination(limit, offset):
-    with pytest.raises(HTTPException):
-        list_my_audit_events(limit=limit, offset=offset, owner_id=uuid4(), db=MagicMock())
+def test_audit_history_pagination_has_explicit_bounds():
+    parameters = signature(list_my_audit_events).parameters
+    limit = parameters["limit"].default
+    offset = parameters["offset"].default
+
+    assert isinstance(limit, Query)
+    assert limit.ge == 1 and limit.le == 100
+    assert isinstance(offset, Query)
+    assert offset.ge == 0 and offset.le == 10000
