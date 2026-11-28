@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status\nfrom sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
@@ -56,4 +56,8 @@ def delete_evidence(project_id: UUID, evidence_id: UUID, owner_id: UUID = Depend
         raise HTTPException(status_code=404, detail="Evidence not found")
     record_audit_event(db, actor_owner_id=owner_id, event_type="evidence.deleted", entity_type="evidence", entity_id=evidence.id, metadata={"project_id": str(project_id)})
     db.delete(evidence)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This evidence has verification history and cannot be deleted") from exc

@@ -112,7 +112,7 @@ This section describes code present in the repository, not the full product visi
 - Owner-scoped projects list/create/update/delete.
 - Owner-scoped evidence list/create/delete under a project.
 - Owner-scoped claims list/create/update/delete.
-- Owner-scoped, read-only audit history with bounded offset pagination and stable newest-first ordering.
+- Owner-scoped, read-only audit history with bounded offset pagination and stable newest-first ordering.\n- Independent claim/evidence review submissions, reviewer-gated decisions, claimant-visible decision history, and transactional audit events.
 - Claim relationships to evidence, skills, and projects, with target ownership checks and target-specific relationship validation.
 - Private-by-default profile, project, evidence, and claim creation behavior.
 - SQL schema migrations for Identity/Proof, Proof Graph, and append-only audit events.
@@ -129,7 +129,7 @@ The repository contains a Next.js application shell and starter dashboard. Backe
 - A configured production identity provider or production issuer/audience/JWKS values.
 - Complete user-facing onboarding and polished profile, skills, projects, evidence, and claims workflows.
 - Public profile and public Proof Graph read endpoints.
-- Reviewer roles, verification queues, decisions, appeals, or revocation workflows.
+- Appeals workflow and reviewer self-service onboarding; reviewer grants are provisioned by trusted database operators.
 - Audit export is not yet implemented; audit history is available only through the authenticated owner-scoped API.
 - External repository or URL ingestion, authorship verification, or automated evidence checking.
 - Opportunity ingestion, search, ranking, or matching.
@@ -195,7 +195,7 @@ Profile creation defaults to private visibility. A profile must exist before rel
 
 Evidence URLs are stored as submitted after basic HTTP/HTTPS scheme validation. The API does not fetch those URLs, verify their content, or establish who controls the linked resource.
 
-### Audit history
+### Proof verification\n\n| Method | Route | Purpose |\n|---|---|---|\n| POST | /profiles/me/claims/{claim_id}/submit-for-review | Submit an owned claim for independent review |\n| POST | /profiles/me/projects/{project_id}/evidence/{evidence_id}/submit-for-review | Submit owned evidence for independent review |\n| POST | /review/claims/{claim_id}/decisions | Record an authorized review decision |\n| POST | /review/evidence/{evidence_id}/decisions | Record an authorized evidence decision |\n| GET | /profiles/me/verification-decisions?target_type=claim&target_id={id} | Read decision history for an owned claim or evidence item |\n\nReviewers require an active `proof` grant provisioned directly by a trusted database operator; there is no public or self-service grant endpoint. Reviewers cannot review their own profile's claims or evidence. Decisions require a rationale, are stored as append-only records, and are included in the audit trail. Claim/evidence deletion is restricted once decision history exists so immutable records cannot be silently cascaded away. `needs_changes` sets a distinct `needs_changes` state that the claimant can revise and resubmit; `revoked` returns a previously verified item to `pending_review`. A revoked decision is allowed only for a currently verified item. This workflow records reviewer assessment; it does not automatically fetch or authenticate external evidence URLs.\n\n### Audit history
 
 | Method | Route | Purpose |
 |---|---|---|
@@ -375,7 +375,7 @@ SQL migrations are stored in services/api/migrations and are ordered numerically
 
 1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
-3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.
+3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.\n4. 0004_verification_status.sql — adds the distinct needs_changes state to claim/evidence status enums.\n5. 0005_independent_verification.sql — operator-provisioned reviewer grants and immutable claim/evidence verification decisions.
 
 The owner-scoped audit history endpoint is read-only and does not change the migration schema.
 
@@ -417,10 +417,10 @@ Do not upload sensitive identity documents, confidential client materials, or pr
 
 - No production identity provider is configured by default.
 - No public profile or public proof-discovery endpoints are exposed.
-- No independent evidence verification is performed.
+- External evidence URL ownership, content authenticity, and factual truth are not automatically established by the reviewer workflow.
 - An evidence URL is only a user-submitted reference.
 - Cascaded child-row deletions are represented by the parent deletion event rather than individual child events. Audit history is currently API-only; no web interface or export is provided.
-- No reviewer workflow or appeals process is available.
+- No appeals workflow or reviewer self-service onboarding is available. Reviewer authorization requires trusted operator provisioning.
 - The web app is a starter shell and does not yet expose the complete backend feature set as finished user journeys.
 - SQL migrations are manual; there is no migration runner/version table.
 - No production deployment, service-level objective, backup guarantee, or disaster-recovery claim is made by this repository.

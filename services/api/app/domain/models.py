@@ -32,7 +32,7 @@ class EvidenceStatus(str, enum.Enum):
     SELF_REPORTED = "self_reported"
     PENDING_REVIEW = "pending_review"
     VERIFIED = "verified"
-    REJECTED = "rejected"
+    REJECTED = "rejected"\n    NEEDS_CHANGES = "needs_changes"
 
 
 class Owner(Base):
@@ -189,8 +189,8 @@ class Claim(Base):
 class ClaimEvidenceLink(Base):
     __tablename__ = "claim_evidence_links"
 
-    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="CASCADE"), primary_key=True)
-    evidence_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("evidence_items.id", ondelete="CASCADE"), primary_key=True)
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="RESTRICT"), primary_key=True)
+    evidence_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("evidence_items.id", ondelete="RESTRICT"), primary_key=True)
     relationship_type: Mapped[str] = mapped_column(String(30), nullable=False, default="supports", server_default="supports")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
