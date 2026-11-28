@@ -96,7 +96,11 @@ def delete_claim(claim_id: UUID, owner_id: UUID = Depends(get_owner_id), db: Ses
     claim = _claim(db, profile.id, claim_id)
     record_audit_event(db, actor_owner_id=owner_id, event_type="claim.deleted", entity_type="claim", entity_id=claim.id)
     db.delete(claim)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This claim has verification history and cannot be deleted") from exc
 
 
 @router.get("/{claim_id}/links", response_model=list[ClaimLinkRead])
