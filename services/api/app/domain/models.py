@@ -161,3 +161,58 @@ class EvidenceItem(Base):
     )
 
     project: Mapped[Project] = relationship(back_populates="evidence")
+
+
+class Claim(Base):
+    """An explicit professional claim whose supporting graph remains auditable."""
+    __tablename__ = "claims"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    profile_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("professional_profiles.id", ondelete="CASCADE"), nullable=False)
+    statement: Mapped[str] = mapped_column(String(500), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(30), nullable=False, default="self_reported", server_default="self_reported")
+    verification_status: Mapped[EvidenceStatus] = mapped_column(Enum(EvidenceStatus, values_callable=lambda values: [item.value for item in values], name="claim_status"), nullable=False, default=EvidenceStatus.SELF_REPORTED, server_default=EvidenceStatus.SELF_REPORTED.value)
+    visibility: Mapped[Visibility] = mapped_column(Enum(Visibility, values_callable=lambda values: [item.value for item in values], name="claim_visibility"), nullable=False, default=Visibility.PRIVATE, server_default=Visibility.PRIVATE.value)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("length(statement) > 0", name="ck_claim_statement_nonempty"),
+        CheckConstraint("source IN ('self_reported', 'imported')", name="ck_claim_source"),
+        Index("ix_claims_profile", "profile_id"),
+        Index("ix_claims_status", "verification_status"),
+    )
+
+
+class ClaimEvidenceLink(Base):
+    __tablename__ = "claim_evidence_links"
+
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="CASCADE"), primary_key=True)
+    evidence_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("evidence_items.id", ondelete="CASCADE"), primary_key=True)
+    relationship_type: Mapped[str] = mapped_column(String(30), nullable=False, default="supports", server_default="supports")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (CheckConstraint("relationship_type IN ('supports', 'demonstrates')", name="ck_claim_evidence_relationship"),)
+
+
+class ClaimSkillLink(Base):
+    __tablename__ = "claim_skill_links"
+
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="CASCADE"), primary_key=True)
+    skill_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True)
+    relationship_type: Mapped[str] = mapped_column(String(30), nullable=False, default="demonstrates", server_default="demonstrates")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (CheckConstraint("relationship_type IN ('demonstrates', 'supports')", name="ck_claim_skill_relationship"),)
+
+
+class ClaimProjectLink(Base):
+    __tablename__ = "claim_project_links"
+
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="CASCADE"), primary_key=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    relationship_type: Mapped[str] = mapped_column(String(30), nullable=False, default="associated_with", server_default="associated_with")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (CheckConstraint("relationship_type IN ('associated_with', 'contributes_to')", name="ck_claim_project_relationship"),)
