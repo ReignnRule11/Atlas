@@ -32,7 +32,7 @@ class EvidenceStatus(str, enum.Enum):
     SELF_REPORTED = "self_reported"
     PENDING_REVIEW = "pending_review"
     VERIFIED = "verified"
-    REJECTED = "rejected"
+    REJECTED = "rejected"\n    NEEDS_CHANGES = "needs_changes"
 
 
 class Owner(Base):
