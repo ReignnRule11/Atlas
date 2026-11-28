@@ -60,6 +60,6 @@ def test_audit_history_pagination_has_explicit_bounds():
     offset = parameters["offset"].default
 
     assert isinstance(limit, Query)
-    assert limit.ge == 1 and limit.le == 100
+    assert [(item.ge if hasattr(item, "ge") else None, item.le if hasattr(item, "le") else None) for item in limit.metadata] == [(1, None), (None, 100)]
     assert isinstance(offset, Query)
-    assert offset.ge == 0 and offset.le == 10000
+    assert [(item.ge if hasattr(item, "ge") else None, item.le if hasattr(item, "le") else None) for item in offset.metadata] == [(0, None), (None, 10000)]
