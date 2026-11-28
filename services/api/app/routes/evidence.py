@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_event
 from app.domain.models import EvidenceItem, EvidenceStatus, ProfessionalProfile, Project, Visibility
 from app.routes.profiles import get_db, get_owner_id
 from app.schemas.proof import EvidenceCreate, EvidenceRead
@@ -40,6 +41,8 @@ def add_evidence(project_id: UUID, payload: EvidenceCreate, owner_id: UUID = Dep
         visibility=Visibility.PRIVATE,
     )
     db.add(evidence)
+    db.flush()
+    record_audit_event(db, actor_owner_id=owner_id, event_type="evidence.created", entity_type="evidence", entity_id=evidence.id, metadata={"project_id": str(project_id)})
     db.commit()
     db.refresh(evidence)
     return evidence
@@ -51,5 +54,6 @@ def delete_evidence(project_id: UUID, evidence_id: UUID, owner_id: UUID = Depend
     evidence = db.query(EvidenceItem).filter(EvidenceItem.id == evidence_id, EvidenceItem.project_id == project_id).first()
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found")
+    record_audit_event(db, actor_owner_id=owner_id, event_type="evidence.deleted", entity_type="evidence", entity_id=evidence.id, metadata={"project_id": str(project_id)})
     db.delete(evidence)
     db.commit()
