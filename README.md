@@ -94,7 +94,7 @@ These are user-declared associations. They do not establish authorship, contribu
 
 ### Trust states
 
-The data model includes self_reported, pending_review, verified, and rejected states. Current owner-facing create APIs assign self-reported/private defaults and do not allow claimants to set claim verification state or provenance. A complete reviewer workflow, verification policy, dispute process, and audit trail remain future work.
+The data model includes self_reported, pending_review, needs_changes, verified, and rejected states. Owner-facing APIs assign self-reported/private defaults; claimants can submit their own claims and evidence for independent review but cannot set verification status or reviewer identity.
 
 ## Current implementation
 
@@ -112,10 +112,11 @@ This section describes code present in the repository, not the full product visi
 - Owner-scoped projects list/create/update/delete.
 - Owner-scoped evidence list/create/delete under a project.
 - Owner-scoped claims list/create/update/delete.
-- Owner-scoped, read-only audit history with bounded offset pagination and stable newest-first ordering.\n- Independent claim/evidence review submissions, reviewer-gated decisions, claimant-visible decision history, and transactional audit events.
+- Owner-scoped, read-only audit history with bounded offset pagination and stable newest-first ordering.
+- Independent claim/evidence review submissions, reviewer-gated decisions, claimant-visible decision history, and transactional audit events.
 - Claim relationships to evidence, skills, and projects, with target ownership checks and target-specific relationship validation.
 - Private-by-default profile, project, evidence, and claim creation behavior.
-- SQL schema migrations for Identity/Proof, Proof Graph, and append-only audit events.
+- SQL schema migrations for Identity/Proof, Proof Graph, append-only audit events, and independent verification.
 - Transactional audit events for project, evidence, claim, and claim-relationship create/update/delete operations.
 - Backend and web GitHub Actions workflows.
 
@@ -195,7 +196,19 @@ Profile creation defaults to private visibility. A profile must exist before rel
 
 Evidence URLs are stored as submitted after basic HTTP/HTTPS scheme validation. The API does not fetch those URLs, verify their content, or establish who controls the linked resource.
 
-### Proof verification\n\n| Method | Route | Purpose |\n|---|---|---|\n| POST | /profiles/me/claims/{claim_id}/submit-for-review | Submit an owned claim for independent review |\n| POST | /profiles/me/projects/{project_id}/evidence/{evidence_id}/submit-for-review | Submit owned evidence for independent review |\n| POST | /review/claims/{claim_id}/decisions | Record an authorized review decision |\n| POST | /review/evidence/{evidence_id}/decisions | Record an authorized evidence decision |\n| GET | /profiles/me/verification-decisions?target_type=claim&target_id={id} | Read decision history for an owned claim or evidence item |\n\nReviewers require an active `proof` grant provisioned directly by a trusted database operator; there is no public or self-service grant endpoint. Reviewers cannot review their own profile's claims or evidence. Decisions require a rationale, are stored as append-only records, and are included in the audit trail. Claim/evidence deletion is restricted once decision history exists so immutable records cannot be silently cascaded away. `needs_changes` sets a distinct `needs_changes` state that the claimant can revise and resubmit; `revoked` returns a previously verified item to `pending_review`. A revoked decision is allowed only for a currently verified item. This workflow records reviewer assessment; it does not automatically fetch or authenticate external evidence URLs.\n\n### Audit history
+### Proof verification
+
+| Method | Route | Purpose |
+|---|---|---|
+| POST | /profiles/me/claims/{claim_id}/submit-for-review | Submit an owned claim for independent review |
+| POST | /profiles/me/projects/{project_id}/evidence/{evidence_id}/submit-for-review | Submit owned evidence for independent review |
+| POST | /review/claims/{claim_id}/decisions | Record an authorized review decision |
+| POST | /review/evidence/{evidence_id}/decisions | Record an authorized evidence decision |
+| GET | /profiles/me/verification-decisions?target_type=claim&target_id={id} | Read decision history for an owned claim or evidence item |
+
+Reviewers require an active `proof` grant provisioned directly by a trusted database operator; there is no public or self-service grant endpoint. Reviewers cannot review their own profile's claims or evidence. Decisions require a rationale, are stored as append-only records, and are included in the audit trail. Claim/evidence deletion is restricted once decision history exists so immutable records cannot be silently cascaded away. `needs_changes` sets a distinct `needs_changes` state that the claimant can revise and resubmit; `revoked` returns a previously verified item to `pending_review`. A revoked decision is allowed only for a currently verified item. This workflow records reviewer assessment; it does not automatically fetch or authenticate external evidence URLs.
+
+### Audit history
 
 | Method | Route | Purpose |
 |---|---|---|
@@ -375,7 +388,9 @@ SQL migrations are stored in services/api/migrations and are ordered numerically
 
 1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
-3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.\n4. 0004_verification_status.sql — adds the distinct needs_changes state to claim/evidence status enums.\n5. 0005_independent_verification.sql — operator-provisioned reviewer grants and immutable claim/evidence verification decisions.
+3. 0003_audit_events.sql — append-only audit records for project, evidence, claim, and claim-link mutations.
+4. 0004_independent_verification.sql — adds the distinct needs_changes state to claim/evidence status enums.
+5. 0005_independent_verification.sql — operator-provisioned reviewer grants and immutable claim/evidence verification decisions.
 
 The owner-scoped audit history endpoint is read-only and does not change the migration schema.
 
