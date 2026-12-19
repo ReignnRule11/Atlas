@@ -421,7 +421,7 @@ Migrations are never applied automatically at API startup or by `docker compose 
 
 ## Staging migration workflow
 
-A manual, approval-gated GitHub Actions workflow is available for a separately provisioned staging database. It requires a provider-native backup attestation, uses the protected `staging` GitHub Environment, checks migration history before and after applying changes, and verifies the deployed staging API's `/ready` endpoint. It does not provision a database, create or restore backups, deploy application code, or touch production.
+A manual, approval-gated GitHub Actions workflow is available for a separately provisioned staging database. It requires a provider-native backup attestation, uses the `staging` GitHub Environment, scopes database credentials to the exact preflight/migration steps that need them, withholds the backup identifier from logs, checks migration history before and after applying changes, and verifies the deployed staging API's `/ready` endpoint. The job has a 15-minute timeout. It does not provision a database, create or restore backups, deploy application code, or touch production.
 
 See [the staging migration operator runbook](docs/staging-migrations.md) for required environment protection, secrets, network prerequisites, and the run procedure. Required reviewers must be configured in GitHub Environment settings; the workflow cannot make an unprotected environment require approval.
 
