@@ -1,5 +1,5 @@
--- Independent Proof verification. Apply after 0003_audit_events.sql.
--- Reviewer grants are provisioned/revoked by trusted database operators only.\nALTER TYPE evidence_status ADD VALUE IF NOT EXISTS 'needs_changes';\nALTER TYPE claim_status ADD VALUE IF NOT EXISTS 'needs_changes';
+-- Independent Proof verification tables. Apply after 0004_independent_verification.sql.
+-- Reviewer grants are provisioned/revoked by trusted database operators only.
 CREATE TABLE reviewer_grants (
     id UUID PRIMARY KEY,
     reviewer_owner_id UUID NOT NULL REFERENCES owners(id) ON DELETE RESTRICT,
@@ -27,7 +27,6 @@ CREATE TABLE verification_decisions (
 CREATE INDEX ix_verification_decisions_claim ON verification_decisions(claim_id, decided_at);
 CREATE INDEX ix_verification_decisions_evidence ON verification_decisions(evidence_id, decided_at);
 
--- Decision history is immutable to application roles; corrections are new decisions.
 CREATE FUNCTION reject_verification_decision_mutation() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION 'verification_decisions is append-only';
