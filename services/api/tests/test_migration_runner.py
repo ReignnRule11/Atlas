@@ -85,6 +85,10 @@ def write_migrations(directory: Path, *contents: str) -> None:
         (directory / f"{index:04d}_step_{index}.sql").write_text(content)
 
 
+def test_repository_migrations_are_contiguous():
+    assert [item.version for item in load_migrations()] == [1, 2, 3, 4, 5]
+
+
 def test_load_migrations_orders_and_hashes_files(tmp_path):
     write_migrations(tmp_path, "SELECT 1;", "SELECT 2;")
     result = load_migrations(tmp_path)
