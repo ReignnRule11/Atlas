@@ -385,7 +385,7 @@ All three OIDC settings must be configured for protected endpoints to authentica
 
 ## Database migrations
 
-SQL migrations are stored in `services/api/migrations` and are ordered numerically. The versioned runner at `services/api/scripts/migrate.py` records each applied migration in `public.atlas_schema_migrations` with its filename, SHA-256 checksum, and application timestamp:
+SQL migrations are stored in `services/api/migrations` and are ordered numerically. The versioned runner at `services/api/scripts/migrate.py` records each applied migration in `public.atlas_schema_migrations` with its filename, SHA-256 checksum, execution mode (`applied` or operator-recorded `baseline`), and timestamp:
 
 1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
@@ -397,7 +397,7 @@ The owner-scoped audit history endpoint is read-only and does not change the mig
 
 ### Run migrations
 
-The runner uses a PostgreSQL session-level advisory lock so two deployers cannot apply migrations concurrently. It validates contiguous migration numbering, records SHA-256 checksums, rejects changed or missing applied migrations, and applies each SQL file and its ledger row in one transaction. Each migration has its own transaction; this is required by the enum change in migration `0004`. A failed migration rolls back its SQL and does not receive a ledger entry. Re-running the command is safe and skips migrations already recorded with matching checksums.
+The runner uses a PostgreSQL session-level advisory lock so two deployers cannot apply migrations concurrently. It validates contiguous migration numbering, records SHA-256 checksums and whether each entry was executed or baselined, rejects changed or missing applied migrations, and applies each SQL file and its ledger row in one transaction. Each migration has its own transaction; this is required by the enum change in migration `0004`. A failed migration rolls back its SQL and does not receive a ledger entry. Re-running the command is safe and skips migrations already recorded with matching checksums.
 
 After starting the local Compose stack, explicitly run:
 
