@@ -274,6 +274,7 @@ Atlas/
 │       │   ├── schemas/       # Pydantic request/response schemas
 │       │   └── main.py
 │       ├── migrations/        # Ordered PostgreSQL SQL migrations
+│       ├── scripts/           # Explicit versioned migration runner
 │       ├── tests/
 │       ├── Dockerfile
 │       ├── pytest.ini
