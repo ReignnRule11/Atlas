@@ -145,6 +145,7 @@ def run_migrations(
                     migration_version INTEGER PRIMARY KEY CHECK (migration_version > 0),
                     filename TEXT NOT NULL UNIQUE,
                     checksum CHAR(64) NOT NULL,
+                    execution_mode TEXT NOT NULL CHECK (execution_mode IN ('applied', 'baseline')),
                     applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 )
                 """
