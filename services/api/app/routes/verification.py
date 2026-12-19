@@ -128,6 +128,11 @@ def _apply_decision(db: Session, reviewer_id: UUID, target_type: str, target_id:
         if target_type == "evidence":
             target.verifier_owner_id = None
             target.verified_at = None
+    elif payload.decision == "needs_changes":
+        target.verification_status = EvidenceStatus.NEEDS_CHANGES
+        if target_type == "evidence":
+            target.verifier_owner_id = None
+            target.verified_at = None
     else:
         target.verification_status = EvidenceStatus.PENDING_REVIEW
         if target_type == "evidence":
