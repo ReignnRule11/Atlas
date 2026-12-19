@@ -394,7 +394,27 @@ SQL migrations are stored in `services/api/migrations` and are ordered numerical
 
 The owner-scoped audit history endpoint is read-only and does not change the migration schema.
 
-**Important:** SQL migration files exist, but there is no automated migration runner or migration-version tracking mechanism yet. Apply migrations deliberately and in order to PostgreSQL before using the corresponding API routes. Back up important data before schema changes. docker compose up does not automatically apply these migrations.
+### Run migrations
+
+The runner uses a PostgreSQL session-level advisory lock so two deployers cannot apply migrations concurrently. It validates contiguous migration numbering, records SHA-256 checksums, rejects changed or missing applied migrations, and applies each SQL file and its ledger row in one transaction. Each migration has its own transaction; this is required by the enum change in migration `0004`. A failed migration rolls back its SQL and does not receive a ledger entry. Re-running the command is safe and skips migrations already recorded with matching checksums.
+
+After starting the local Compose stack, explicitly run:
+
+~~~bash
+docker compose exec api python scripts/migrate.py
+~~~
+
+Inspect status without changing the database:
+
+~~~bash
+docker compose exec api python scripts/migrate.py --check
+~~~
+
+For a local API process outside Compose, set `DATABASE_URL` in the process environment and run `python services/api/scripts/migrate.py` from the repository root. The runner accepts the repository's `postgresql+psycopg://` URL form and normalizes it for psycopg. The API container includes both the runner and SQL migration files.
+
+**Existing databases:** If migrations were previously applied manually, do not run the normal command against that database before reconciling its schema history. After a database operator has independently verified that every migration from `0001` through the current latest migration was fully applied, the operator may run `docker compose exec api python scripts/migrate.py --baseline-existing-schema` once to record the matching filenames and checksums without re-executing SQL. Baseline mode does not inspect or prove that the schema matches; using it against a fresh, partially migrated, or uncertain database can permanently misrepresent migration history. Take and verify a backup first.
+
+Migrations are never applied automatically at API startup or by `docker compose up`. There is no automatic downgrade mechanism; corrective schema changes must be delivered as new forward migrations. Back up important data before schema changes.
 
 ## Testing and CI
 
