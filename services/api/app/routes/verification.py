@@ -84,7 +84,7 @@ def submit_evidence_for_review(project_id: UUID, evidence_id: UUID, owner_id: UU
     evidence = db.query(EvidenceItem).filter(EvidenceItem.id == evidence_id, EvidenceItem.project_id == project.id).first()
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found")
-    if evidence.verification_status not in (EvidenceStatus.SELF_REPORTED, EvidenceStatus.REJECTED):
+    if evidence.verification_status not in (EvidenceStatus.SELF_REPORTED, EvidenceStatus.REJECTED, EvidenceStatus.NEEDS_CHANGES):
         raise HTTPException(status_code=409, detail="Evidence is already in review or verified")
     evidence.verification_status = EvidenceStatus.PENDING_REVIEW
     evidence.verifier_owner_id = None
