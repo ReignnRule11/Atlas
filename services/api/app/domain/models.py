@@ -32,7 +32,9 @@ class EvidenceStatus(str, enum.Enum):
     SELF_REPORTED = "self_reported"
     PENDING_REVIEW = "pending_review"
     VERIFIED = "verified"
-    REJECTED = "rejected"\n    NEEDS_CHANGES = "needs_changes"
+    REJECTED = "rejected"
+    NEEDS_CHANGES = "needs_changes"
+    NEEDS_CHANGES = "needs_changes"
 
 
 class Owner(Base):
@@ -189,8 +191,8 @@ class Claim(Base):
 class ClaimEvidenceLink(Base):
     __tablename__ = "claim_evidence_links"
 
-    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="RESTRICT"), primary_key=True)
-    evidence_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("evidence_items.id", ondelete="RESTRICT"), primary_key=True)
+    claim_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="CASCADE"), primary_key=True)
+    evidence_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("evidence_items.id", ondelete="CASCADE"), primary_key=True)
     relationship_type: Mapped[str] = mapped_column(String(30), nullable=False, default="supports", server_default="supports")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
@@ -218,6 +220,46 @@ class ClaimProjectLink(Base):
 
     __table_args__ = (CheckConstraint("relationship_type IN ('associated_with', 'contributes_to')", name="ck_claim_project_relationship"),)
 
+
+
+
+class ReviewerGrant(Base):
+    """Reviewer authorization provisioned only by a trusted database operator."""
+    __tablename__ = "reviewer_grants"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    reviewer_owner_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("owners.id", ondelete="RESTRICT"), nullable=False)
+    granted_by_owner_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("owners.id", ondelete="RESTRICT"), nullable=False)
+    scope: Mapped[str] = mapped_column(String(30), nullable=False, default="proof", server_default="proof")
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("scope = 'proof'", name="ck_reviewer_grant_scope"),
+        CheckConstraint("reviewer_owner_id <> granted_by_owner_id", name="ck_reviewer_grant_independent_grantor"),
+        Index("ix_reviewer_grants_active", "reviewer_owner_id", "revoked_at"),
+    )
+
+
+class VerificationDecision(Base):
+    """Immutable decision record for one claim or evidence item."""
+    __tablename__ = "verification_decisions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    reviewer_owner_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("owners.id", ondelete="RESTRICT"), nullable=False)
+    claim_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("claims.id", ondelete="RESTRICT"))
+    evidence_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), ForeignKey("evidence_items.id", ondelete="RESTRICT"))
+    decision: Mapped[str] = mapped_column(String(20), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("(claim_id IS NOT NULL AND evidence_id IS NULL) OR (claim_id IS NULL AND evidence_id IS NOT NULL)", name="ck_verification_decision_single_target"),
+        CheckConstraint("decision IN ('verified', 'rejected', 'needs_changes', 'revoked')", name="ck_verification_decision_value"),
+        CheckConstraint("length(rationale) >= 10", name="ck_verification_rationale_minimum"),
+        Index("ix_verification_decisions_claim", "claim_id", "decided_at"),
+        Index("ix_verification_decisions_evidence", "evidence_id", "decided_at"),
+    )
 
 
 class AuditEvent(Base):
