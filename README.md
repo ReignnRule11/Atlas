@@ -384,7 +384,7 @@ All three OIDC settings must be configured for protected endpoints to authentica
 
 ## Database migrations
 
-SQL migrations are stored in services/api/migrations and are ordered numerically:
+SQL migrations are stored in `services/api/migrations` and are ordered numerically. The versioned runner at `services/api/scripts/migrate.py` records each applied migration in `public.atlas_schema_migrations` with its filename, SHA-256 checksum, and application timestamp:
 
 1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
@@ -400,7 +400,7 @@ The owner-scoped audit history endpoint is read-only and does not change the mig
 
 The repository defines two GitHub Actions workflows:
 
-- **API checks:** installs API dependencies, runs pytest -q, and compiles Python application sources.
+- **API checks:** installs API dependencies, runs pytest -q (including migration-runner safety tests), and compiles Python application sources.
 - **Web checks:** installs web dependencies, runs the TypeScript type-check, and builds the production web bundle.
 
 The workflows are path-filtered to their respective application directories and workflow files. A documentation-only change does not by itself exercise the API or web test suites.
@@ -437,7 +437,7 @@ Do not upload sensitive identity documents, confidential client materials, or pr
 - Cascaded child-row deletions are represented by the parent deletion event rather than individual child events. Audit history is currently API-only; no web interface or export is provided.
 - No appeals workflow or reviewer self-service onboarding is available. Reviewer authorization requires trusted operator provisioning.
 - The web app is a starter shell and does not yet expose the complete backend feature set as finished user journeys.
-- SQL migrations are manual; there is no migration runner/version table.
+- Migrations require an explicit operator command; API startup and Compose startup do not apply them. There is no automatic downgrade mechanism. Existing manually migrated databases require a carefully verified one-time baseline.
 - No production deployment, service-level objective, backup guarantee, or disaster-recovery claim is made by this repository.
 
 ## Contribution and documentation policy
