@@ -10,6 +10,7 @@ from app.routes.projects import router as projects_router
 from app.routes.evidence import router as evidence_router
 from app.routes.claims import router as claims_router
 from app.routes.audit import router as audit_router
+from app.routes.verification import router as verification_router
 from app.routes.health import router as health_router
 
 
@@ -30,3 +31,4 @@ app.include_router(projects_router)
 app.include_router(evidence_router)
 app.include_router(claims_router)
 app.include_router(audit_router)
+app.include_router(verification_router)

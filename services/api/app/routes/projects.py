@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
@@ -63,4 +64,8 @@ def delete_project(project_id: UUID, owner_id: UUID = Depends(get_owner_id), db:
     project = _project(db, profile.id, project_id)
     record_audit_event(db, actor_owner_id=owner_id, event_type="project.deleted", entity_type="project", entity_id=project.id)
     db.delete(project)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="This project contains evidence with verification history and cannot be deleted") from exc
