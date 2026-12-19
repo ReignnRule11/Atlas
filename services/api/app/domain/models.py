@@ -34,7 +34,6 @@ class EvidenceStatus(str, enum.Enum):
     VERIFIED = "verified"
     REJECTED = "rejected"
     NEEDS_CHANGES = "needs_changes"
-    NEEDS_CHANGES = "needs_changes"
 
 
 class Owner(Base):
