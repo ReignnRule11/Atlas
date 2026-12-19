@@ -274,6 +274,7 @@ Atlas/
 │       │   ├── schemas/       # Pydantic request/response schemas
 │       │   └── main.py
 │       ├── migrations/        # Ordered PostgreSQL SQL migrations
+│       ├── scripts/           # Explicit versioned migration runner
 │       ├── tests/
 │       ├── Dockerfile
 │       ├── pytest.ini
@@ -384,7 +385,7 @@ All three OIDC settings must be configured for protected endpoints to authentica
 
 ## Database migrations
 
-SQL migrations are stored in services/api/migrations and are ordered numerically:
+SQL migrations are stored in `services/api/migrations` and are ordered numerically. The versioned runner at `services/api/scripts/migrate.py` records each applied migration in `public.atlas_schema_migrations` with its filename, SHA-256 checksum, execution mode (`applied` or operator-recorded `baseline`), and timestamp:
 
 1. 0001_identity_proof.sql — owners, professional profiles, skills, experiences, projects, and evidence.
 2. 0002_proof_graph.sql — claims and typed claim-to-evidence/skill/project relationship tables.
@@ -394,13 +395,33 @@ SQL migrations are stored in services/api/migrations and are ordered numerically
 
 The owner-scoped audit history endpoint is read-only and does not change the migration schema.
 
-**Important:** SQL migration files exist, but there is no automated migration runner or migration-version tracking mechanism yet. Apply migrations deliberately and in order to PostgreSQL before using the corresponding API routes. Back up important data before schema changes. docker compose up does not automatically apply these migrations.
+### Run migrations
+
+The runner uses a PostgreSQL session-level advisory lock so two deployers cannot apply migrations concurrently. It validates contiguous migration numbering, records SHA-256 checksums and whether each entry was executed or baselined, rejects changed or missing applied migrations, and applies each SQL file and its ledger row in one transaction. Each migration has its own transaction; this is required by the enum change in migration `0004`. A failed migration rolls back its SQL and does not receive a ledger entry. Re-running the command is safe and skips migrations already recorded with matching checksums.
+
+After starting the local Compose stack, explicitly run:
+
+~~~bash
+docker compose exec api python scripts/migrate.py
+~~~
+
+Inspect status without changing the database:
+
+~~~bash
+docker compose exec api python scripts/migrate.py --check
+~~~
+
+For a local API process outside Compose, set `DATABASE_URL` in the process environment and run `python services/api/scripts/migrate.py` from the repository root. The runner accepts the repository's `postgresql+psycopg://` URL form and normalizes it for psycopg. The API container includes both the runner and SQL migration files.
+
+**Existing databases:** If migrations were previously applied manually, do not run the normal command against that database before reconciling its schema history. After a database operator has independently verified that every migration from `0001` through the current latest migration was fully applied, the operator may run `docker compose exec api python scripts/migrate.py --baseline-existing-schema` once to record the matching filenames and checksums without re-executing SQL. Baseline mode does not inspect or prove that the schema matches; using it against a fresh, partially migrated, or uncertain database can permanently misrepresent migration history. Take and verify a backup first.
+
+Migrations are never applied automatically at API startup or by `docker compose up`. There is no automatic downgrade mechanism; corrective schema changes must be delivered as new forward migrations. Back up important data before schema changes.
 
 ## Testing and CI
 
 The repository defines two GitHub Actions workflows:
 
-- **API checks:** installs API dependencies, runs pytest -q, and compiles Python application sources.
+- **API checks:** installs API dependencies, runs pytest -q (including migration-runner safety tests), and compiles Python application sources.
 - **Web checks:** installs web dependencies, runs the TypeScript type-check, and builds the production web bundle.
 
 The workflows are path-filtered to their respective application directories and workflow files. A documentation-only change does not by itself exercise the API or web test suites.
@@ -437,7 +458,7 @@ Do not upload sensitive identity documents, confidential client materials, or pr
 - Cascaded child-row deletions are represented by the parent deletion event rather than individual child events. Audit history is currently API-only; no web interface or export is provided.
 - No appeals workflow or reviewer self-service onboarding is available. Reviewer authorization requires trusted operator provisioning.
 - The web app is a starter shell and does not yet expose the complete backend feature set as finished user journeys.
-- SQL migrations are manual; there is no migration runner/version table.
+- Migrations require an explicit operator command; API startup and Compose startup do not apply them. There is no automatic downgrade mechanism. Existing manually migrated databases require a carefully verified one-time baseline.
 - No production deployment, service-level objective, backup guarantee, or disaster-recovery claim is made by this repository.
 
 ## Contribution and documentation policy
