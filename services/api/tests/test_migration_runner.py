@@ -79,7 +79,7 @@ class FakeConnection:
 
 
 def write_migrations(directory: Path, *contents: str) -> None:
-    directory.mkdir()
+    directory.mkdir(exist_ok=True)
     for index, content in enumerate(contents, start=1):
         (directory / f"{index:04d}_step_{index}.sql").write_text(content)
 
@@ -93,7 +93,6 @@ def test_load_migrations_orders_and_hashes_files(tmp_path):
 
 
 def test_load_migrations_rejects_version_gaps(tmp_path):
-    tmp_path.mkdir()
     (tmp_path / "0001_first.sql").write_text("SELECT 1;")
     (tmp_path / "0003_third.sql").write_text("SELECT 3;")
     with pytest.raises(MigrationError, match="contiguous"):
@@ -101,7 +100,6 @@ def test_load_migrations_rejects_version_gaps(tmp_path):
 
 
 def test_load_migrations_rejects_unexpected_files(tmp_path):
-    tmp_path.mkdir()
     (tmp_path / "notes.txt").write_text("not a migration")
     with pytest.raises(MigrationError, match="Unexpected file"):
         load_migrations(tmp_path)
