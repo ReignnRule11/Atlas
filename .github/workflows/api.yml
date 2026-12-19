@@ -5,6 +5,7 @@ on:
     paths:
       - "services/api/**"
       - ".github/workflows/api.yml"
+      - ".github/workflows/staging-migrations.yml"
   push:
     branches: [main]
     paths:

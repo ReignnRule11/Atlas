@@ -1,0 +1,93 @@
+name: Staging database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_confirmed:
+        description: "Confirm a provider-native backup/snapshot completed and its restore point is known"
+        required: true
+        type: boolean
+        default: false
+      backup_reference:
+        description: "Non-secret provider backup/snapshot reference (do not enter credentials)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-staging-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Preflight and apply staging migrations
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+    env:
+      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      STAGING_API_HEALTH_URL: ${{ secrets.STAGING_API_HEALTH_URL }}
+      BACKUP_REFERENCE: ${{ inputs.backup_reference }}
+      BACKUP_CONFIRMED: ${{ inputs.backup_confirmed }}
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - name: Require backup attestation and staging configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$BACKUP_CONFIRMED" != "true" ]]; then
+            echo "::error::A completed provider-native backup must be explicitly confirmed."
+            exit 1
+          fi
+          if [[ ! "$BACKUP_REFERENCE" =~ ^[A-Za-z0-9._:/-]{1,200}$ ]]; then
+            echo "::error::A non-secret backup reference using only letters, digits, dot, underscore, colon, slash, or hyphen (1-200 chars) is required."
+            exit 1
+          fi
+          if [[ -z "$DATABASE_URL" || "$DATABASE_URL" != postgres://* && "$DATABASE_URL" != postgresql://* && "$DATABASE_URL" != postgresql+psycopg://* ]]; then
+            echo "::error::STAGING_DATABASE_URL is missing or is not a PostgreSQL URL."
+            exit 1
+          fi
+          if [[ -z "$STAGING_API_HEALTH_URL" || "$STAGING_API_HEALTH_URL" != https://* ]]; then
+            echo "::error::STAGING_API_HEALTH_URL must be an HTTPS API base URL."
+            exit 1
+          fi
+          echo "Backup attestation accepted. Reference: $BACKUP_REFERENCE" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/api/requirements.txt
+      - name: Install API database dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Inspect current migration state
+        shell: bash
+        run: |
+          set +e
+          python scripts/migrate.py --check
+          result=$?
+          set -e
+          if [[ "$result" -gt 1 ]]; then
+            echo "::error::Migration preflight failed; no schema changes were applied."
+            exit "$result"
+          fi
+          echo "Preflight completed. Pending migrations, if any, will be applied in the next gated step."
+      - name: Apply versioned migrations
+        run: python scripts/migrate.py
+      - name: Verify migration ledger is current
+        run: python scripts/migrate.py --check
+      - name: Verify staging API database readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="${STAGING_API_HEALTH_URL%/}/ready"
+          curl --fail --silent --show-error --max-time 20 "$url" >/dev/null
+          echo "Staging API readiness endpoint returned HTTP success." >> "$GITHUB_STEP_SUMMARY"

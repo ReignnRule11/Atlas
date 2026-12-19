@@ -24,6 +24,7 @@ Atlas is an evidence-centered professional platform in development. It is design
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [Database migrations](#database-migrations)
+- [Staging migration workflow](#staging-migration-workflow)
 - [Testing and CI](#testing-and-ci)
 - [Security and privacy](#security-and-privacy)
 - [Known limitations](#known-limitations)
@@ -416,6 +417,13 @@ For a local API process outside Compose, set `DATABASE_URL` in the process envir
 **Existing databases:** If migrations were previously applied manually, do not run the normal command against that database before reconciling its schema history. After a database operator has independently verified that every migration from `0001` through the current latest migration was fully applied, the operator may run `docker compose exec api python scripts/migrate.py --baseline-existing-schema` once to record the matching filenames and checksums without re-executing SQL. Baseline mode does not inspect or prove that the schema matches; using it against a fresh, partially migrated, or uncertain database can permanently misrepresent migration history. Take and verify a backup first.
 
 Migrations are never applied automatically at API startup or by `docker compose up`. There is no automatic downgrade mechanism; corrective schema changes must be delivered as new forward migrations. Back up important data before schema changes.
+
+
+## Staging migration workflow
+
+A manual, approval-gated GitHub Actions workflow is available for a separately provisioned staging database. It requires a provider-native backup attestation, uses the protected `staging` GitHub Environment, checks migration history before and after applying changes, and verifies the deployed staging API's `/ready` endpoint. It does not provision a database, create or restore backups, deploy application code, or touch production.
+
+See [the staging migration operator runbook](docs/staging-migrations.md) for required environment protection, secrets, network prerequisites, and the run procedure. Required reviewers must be configured in GitHub Environment settings; the workflow cannot make an unprotected environment require approval.
 
 ## Testing and CI
 
