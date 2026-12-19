@@ -79,24 +79,24 @@ def load_migrations(directory: Path = MIGRATIONS_DIR) -> list[Migration]:
     return migrations
 
 
-def _ledger_rows(conn: Any) -> list[tuple[int, str, str]]:
+def _ledger_rows(conn: Any) -> list[tuple[int, str, str, str]]:
     with conn.cursor() as cursor:
         cursor.execute(
-            f"SELECT migration_version, filename, checksum FROM {LEDGER} "
+            f"SELECT migration_version, filename, checksum, execution_mode FROM {LEDGER} "
             "ORDER BY migration_version"
         )
         return cursor.fetchall()
 
 
 def _validate_history(
-    migrations: list[Migration], applied: list[tuple[int, str, str]]
+    migrations: list[Migration], applied: list[tuple[int, str, str, str]]
 ) -> int:
     if len(applied) > len(migrations):
         raise MigrationError(
             "Database contains migration versions not present in this checkout."
         )
     for index, row in enumerate(applied):
-        version, filename, checksum = row
+        version, filename, checksum, execution_mode = row
         expected = migrations[index]
         if version != expected.version:
             raise MigrationError(
@@ -106,6 +106,8 @@ def _validate_history(
             raise MigrationError(
                 f"Migration {version:04d} filename differs from the applied ledger."
             )
+        if execution_mode not in {"applied", "baseline"}:
+            raise MigrationError(f"Migration {version:04d} has an invalid execution mode.")
         if checksum != expected.checksum:
             raise MigrationError(
                 f"Checksum mismatch for migration {version:04d} ({filename}); "
@@ -133,7 +135,7 @@ def run_migrations(
         applied_count = _validate_history(migrations, applied)
         return [
             f"{item.version:04d} {item.filename}: "
-            + ("applied" if index < applied_count else "pending")
+            + (applied[index][3] if index < applied_count else "pending")
             for index, item in enumerate(migrations)
         ]
 
