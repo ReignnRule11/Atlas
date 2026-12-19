@@ -22,9 +22,9 @@ This repository does not provision a staging database or deploy the API. This wo
 
 ## Safety properties and boundaries
 
-- Manual dispatch only; the job runs only when dispatched from `main`.
-- The `staging` GitHub Environment scopes the database and API URL secrets and can require human approval.
-- A backup attestation and non-secret backup reference are mandatory. The workflow does not create, validate, or restore backups; these remain provider/operator responsibilities.
+- Manual dispatch only; the job runs only when dispatched from `main` and has a 15-minute job timeout.
+- The `staging` GitHub Environment scopes the database and API URL secrets and can require human approval. Secrets are injected only into the specific preflight, migration, and readiness steps that need them; checkout and dependency-install steps do not receive database credentials.
+- A backup attestation and non-secret backup reference are mandatory. The reference format is validated but its value is deliberately withheld from workflow logs and the job summary. The workflow does not create, validate, or restore backups; these remain provider/operator responsibilities.
 - The migration runner's advisory lock, migration ledger, checksum validation, and per-migration transactions remain authoritative.
 - The workflow does not use `--baseline-existing-schema`, modify production, provision infrastructure, deploy application code, or expose the database URL in logs.
 - GitHub-hosted runner network access must be allowed by the staging database's network policy. If the database cannot safely accept GitHub-hosted runner connections, use a controlled self-hosted runner inside the staging network after a separate security review.

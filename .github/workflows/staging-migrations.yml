@@ -25,11 +25,10 @@ jobs:
     name: Preflight and apply staging migrations
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: staging
     env:
-      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
-      STAGING_API_HEALTH_URL: ${{ secrets.STAGING_API_HEALTH_URL }}
       BACKUP_REFERENCE: ${{ inputs.backup_reference }}
       BACKUP_CONFIRMED: ${{ inputs.backup_confirmed }}
     defaults:
@@ -38,6 +37,9 @@ jobs:
     steps:
       - name: Require backup attestation and staging configuration
         shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_API_HEALTH_URL: ${{ secrets.STAGING_API_HEALTH_URL }}
         run: |
           set -euo pipefail
           if [[ "$BACKUP_CONFIRMED" != "true" ]]; then
@@ -56,7 +58,7 @@ jobs:
             echo "::error::STAGING_API_HEALTH_URL must be an HTTPS API base URL."
             exit 1
           fi
-          echo "Backup attestation accepted. Reference: $BACKUP_REFERENCE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Backup attestation accepted. Reference format validated; identifier withheld from logs." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@v4
         with:
@@ -70,6 +72,8 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Inspect current migration state
         shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
         run: |
           set +e
           python scripts/migrate.py --check
@@ -81,11 +85,17 @@ jobs:
           fi
           echo "Preflight completed. Pending migrations, if any, will be applied in the next gated step."
       - name: Apply versioned migrations
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
         run: python scripts/migrate.py
       - name: Verify migration ledger is current
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
         run: python scripts/migrate.py --check
       - name: Verify staging API database readiness
         shell: bash
+        env:
+          STAGING_API_HEALTH_URL: ${{ secrets.STAGING_API_HEALTH_URL }}
         run: |
           set -euo pipefail
           url="${STAGING_API_HEALTH_URL%/}/ready"
