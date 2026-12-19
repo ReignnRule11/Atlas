@@ -164,7 +164,7 @@ def run_migrations(
                 for item in migrations:
                     cursor.execute(
                         f"INSERT INTO {LEDGER} "
-                        "(migration_version, filename, checksum) VALUES (%s, %s, %s)",
+                        "(migration_version, filename, checksum, execution_mode) VALUES (%s, %s, %s, 'baseline')",
                         (item.version, item.filename, item.checksum),
                     )
         return [
@@ -181,7 +181,7 @@ def run_migrations(
                 cursor.execute(item.sql)
                 cursor.execute(
                     f"INSERT INTO {LEDGER} "
-                    "(migration_version, filename, checksum) VALUES (%s, %s, %s)",
+                    "(migration_version, filename, checksum, execution_mode) VALUES (%s, %s, %s, 'applied')",
                     (item.version, item.filename, item.checksum),
                 )
         applied_names.append(
