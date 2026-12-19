@@ -36,7 +36,7 @@ class FakeCursor:
         elif normalized.startswith("CREATE TABLE IF NOT EXISTS public.atlas_schema_migrations"):
             self.connection.ledger_exists = True
         elif normalized.startswith("SELECT migration_version, filename, checksum"):
-            self.result = [row[:3] for row in sorted(self.connection.rows, key=lambda row: row[0])]
+            self.result = [row[:4] for row in sorted(self.connection.rows, key=lambda row: row[0])]
         elif normalized.startswith("INSERT INTO public.atlas_schema_migrations"):
             mode = "baseline" if "'baseline'" in normalized else "applied"
             self.connection.rows.append(tuple(params) + (mode,))
@@ -115,7 +115,7 @@ def test_load_migrations_rejects_empty_sql(tmp_path):
 def test_history_rejects_checksum_drift():
     migration = Migration(1, "0001_first.sql", "expected", "SELECT 1;")
     with pytest.raises(MigrationError, match="Checksum mismatch"):
-        _validate_history([migration], [(1, migration.filename, "different")])
+        _validate_history([migration], [(1, migration.filename, "different", "applied")])
 
 
 def test_runner_applies_in_order_and_is_idempotent(tmp_path):
@@ -171,6 +171,9 @@ def test_baseline_requires_empty_ledger_and_does_not_execute_sql(tmp_path):
     assert output == ["0001 0001_step_1.sql: recorded as baseline"]
     assert len(conn.rows) == 1
     assert conn.rows[0][3] == "baseline"
+    assert run_migrations(conn, migrations, check_only=True) == [
+        "0001 0001_step_1.sql: baseline"
+    ]
     assert conn.executed == []
     with pytest.raises(MigrationError, match="ledger is empty"):
         run_migrations(conn, migrations, baseline_existing_schema=True)
