@@ -36,9 +36,10 @@ class FakeCursor:
         elif normalized.startswith("CREATE TABLE IF NOT EXISTS public.atlas_schema_migrations"):
             self.connection.ledger_exists = True
         elif normalized.startswith("SELECT migration_version, filename, checksum"):
-            self.result = sorted(self.connection.rows, key=lambda row: row[0])
+            self.result = [row[:3] for row in sorted(self.connection.rows, key=lambda row: row[0])]
         elif normalized.startswith("INSERT INTO public.atlas_schema_migrations"):
-            self.connection.rows.append(tuple(params))
+            mode = "baseline" if "'baseline'" in normalized else "applied"
+            self.connection.rows.append(tuple(params) + (mode,))
         elif normalized.startswith("SELECT pg_advisory"):
             self.result = (True,)
         elif normalized.startswith("-- FAIL"):
@@ -131,6 +132,7 @@ def test_runner_applies_in_order_and_is_idempotent(tmp_path):
     ]
     assert second == []
     assert [row[0] for row in conn.rows] == [1, 2]
+    assert [row[3] for row in conn.rows] == ["applied", "applied"]
     assert conn.executed == ["SELECT 'first';", "SELECT 'second';"]
 
 
@@ -168,6 +170,7 @@ def test_baseline_requires_empty_ledger_and_does_not_execute_sql(tmp_path):
 
     assert output == ["0001 0001_step_1.sql: recorded as baseline"]
     assert len(conn.rows) == 1
+    assert conn.rows[0][3] == "baseline"
     assert conn.executed == []
     with pytest.raises(MigrationError, match="ledger is empty"):
         run_migrations(conn, migrations, baseline_existing_schema=True)
