@@ -31,6 +31,7 @@ jobs:
       DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
       STAGING_API_HEALTH_URL: ${{ secrets.STAGING_API_HEALTH_URL }}
       BACKUP_REFERENCE: ${{ inputs.backup_reference }}
+      BACKUP_CONFIRMED: ${{ inputs.backup_confirmed }}
     defaults:
       run:
         working-directory: services/api
@@ -39,12 +40,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ inputs.backup_confirmed }}" != "true" ]]; then
+          if [[ "$BACKUP_CONFIRMED" != "true" ]]; then
             echo "::error::A completed provider-native backup must be explicitly confirmed."
             exit 1
           fi
-          if [[ -z "$BACKUP_REFERENCE" ]]; then
-            echo "::error::A non-secret backup reference is required."
+          if [[ ! "$BACKUP_REFERENCE" =~ ^[A-Za-z0-9._:/-]{1,200}$ ]]; then
+            echo "::error::A non-secret backup reference using only letters, digits, dot, underscore, colon, slash, or hyphen (1-200 chars) is required."
             exit 1
           fi
           if [[ -z "$DATABASE_URL" || "$DATABASE_URL" != postgres://* && "$DATABASE_URL" != postgresql://* && "$DATABASE_URL" != postgresql+psycopg://* ]]; then
