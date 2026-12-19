@@ -421,12 +421,12 @@ Migrations are never applied automatically at API startup or by `docker compose 
 
 The repository defines two GitHub Actions workflows:
 
-- **API checks:** installs API dependencies, runs pytest -q (including migration-runner safety tests), and compiles Python application sources.
+- **API checks:** starts a disposable PostgreSQL 16 service, installs API dependencies, runs pytest -q (including real-database migration application, idempotency, enum, and append-only audit-trigger integration checks), and compiles Python application and migration-runner sources.
 - **Web checks:** installs web dependencies, runs the TypeScript type-check, and builds the production web bundle.
 
 The workflows are path-filtered to their respective application directories and workflow files. A documentation-only change does not by itself exercise the API or web test suites.
 
-Run relevant checks locally before opening a pull request. A merged change, a successful CI run, and a production deployment are three different states; report each accurately.
+Run relevant checks locally before opening a pull request. The live PostgreSQL integration test is enabled in CI through ATLAS_TEST_DATABASE_URL; local runs can set that variable to a fresh, disposable PostgreSQL database. The test refuses to run if the Atlas migration ledger already exists, and must never be pointed at a production or data-bearing database. A merged change, a successful CI run, and a production deployment are three different states; report each accurately.
 
 ## Security and privacy
 
